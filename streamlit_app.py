@@ -1,92 +1,77 @@
 
 import streamlit as st
 import requests
+import pandas as pd
 from snowflake.snowpark.functions import col
 
-# -----------------------------------
-# Page Title
-# -----------------------------------
-
+# Display title and description
 st.title("🥤 Customize Your Smoothie! 🥤")
 st.write("Choose the fruits you want in your custom Smoothie!")
 
-# -----------------------------------
-# Customer Name
-# -----------------------------------
-
+# Get customer name
 name_on_order = st.text_input("Name on Smoothie:")
-
 st.write("The name on your Smoothie will be:", name_on_order)
 
-# -----------------------------------
 # Connect to Snowflake
-# -----------------------------------
-
 cnx = st.connection("snowflake")
 session = cnx.session()
 
-# -----------------------------------
-# Get Fruit Options
-# -----------------------------------
-
+# Get fruit options including SEARCH_ON
 my_dataframe = (
     session.table("SMOOTHIES.PUBLIC.FRUIT_OPTIONS")
     .select(col("FRUIT_NAME"), col("SEARCH_ON"))
 )
 
-fruit_rows = my_dataframe.collect()
+# Convert Snowpark DataFrame to Pandas DataFrame
+pd_df = my_dataframe.to_pandas()
 
-# Create fruit name and API name mapping
-fruit_mapping = {
-    row["FRUIT_NAME"]: row["SEARCH_ON"]
-    for row in fruit_rows
-}
+# Display fruit mapping for checking
+st.dataframe(pd_df, use_container_width=True)
 
-fruit_options = list(fruit_mapping.keys())
-
-# -----------------------------------
-# Select Ingredients
-# -----------------------------------
-
+# Select ingredients
 ingredients_list = st.multiselect(
     "Choose up to 5 ingredients:",
-    fruit_options,
+    pd_df["FRUIT_NAME"].tolist(),
     max_selections=5
 )
 
-# -----------------------------------
-# Display Nutrition Information
-# -----------------------------------
-
+# Process selected fruits
 if ingredients_list:
 
-    ingredients_string = " ".join(ingredients_list)
-
-    st.subheader("Your Selected Fruits' Nutrition Information")
+    ingredients_string = ""
 
     for fruit_chosen in ingredients_list:
 
-        # Get API-compatible fruit name
-        fruit_search_name = fruit_mapping[fruit_chosen]
+        ingredients_string += fruit_chosen + " "
 
-        # Display fruit heading
+        # Find the corresponding SEARCH_ON value
+        search_on = pd_df.loc[
+            pd_df["FRUIT_NAME"] == fruit_chosen,
+            "SEARCH_ON"
+        ].iloc[0]
+
+        st.write(
+            "The search value for ",
+            fruit_chosen,
+            " is ",
+            search_on,
+            "."
+        )
+
+        # Display nutrition heading
         st.subheader(fruit_chosen + " Nutrition Information")
 
         try:
-            # Call SmoothieFroot API
-            api_url = (
-                "https://my.smoothiefroot.com/api/fruit/"
-                + fruit_search_name.lower().replace(" ", "")
-            )
-
+            # Call SmoothieFroot API using SEARCH_ON
             smoothiefroot_response = requests.get(
-                api_url,
+                "https://my.smoothiefroot.com/api/fruit/"
+                + str(search_on).lower().replace(" ", ""),
                 timeout=15
             )
 
             smoothiefroot_response.raise_for_status()
 
-            # Convert JSON response into DataFrame
+            # Display nutrition information
             sf_df = st.dataframe(
                 data=smoothiefroot_response.json(),
                 use_container_width=True
@@ -98,18 +83,8 @@ if ingredients_list:
                 f"{fruit_chosen}: {error}"
             )
 
-        except ValueError:
-            st.error(
-                f"Invalid JSON response for {fruit_chosen}."
-            )
-
-    # -----------------------------------
-    # Submit Order
-    # -----------------------------------
-
-    time_to_insert = st.button("Submit Order")
-
-    if time_to_insert:
+    # Submit order
+    if st.button("Submit Order"):
 
         if not name_on_order.strip():
 
@@ -126,7 +101,7 @@ if ingredients_list:
             session.sql(
                 insert_query,
                 params=[
-                    ingredients_string,
+                    ingredients_string.strip(),
                     name_on_order.strip()
                 ]
             ).collect()
