@@ -69,12 +69,26 @@ if ingredients_list:
 
     st.subheader("🍉 Smoothie Nutrition Information")
 
+    # Map plural names to API endpoint names
+    fruit_name_mapping = {
+        "elderberries": "elderberry",
+        "strawberries": "strawberry",
+        "blueberries": "blueberry",
+        "raspberries": "raspberry",
+        "blackberries": "blackberry"
+    }
+
     for fruit_chosen in ingredients_list:
 
         st.write("Nutrition information for:", fruit_chosen)
 
-        # Call SmoothieFroot API
         fruit_name = fruit_chosen.lower().replace(" ", "")
+
+        # Convert plural names to singular API endpoints
+        fruit_name = fruit_name_mapping.get(
+            fruit_name,
+            fruit_name
+        )
 
         try:
             smoothiefroot_response = requests.get(
