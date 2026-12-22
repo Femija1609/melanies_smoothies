@@ -14,7 +14,7 @@ st.write("The name on your Smoothie will be:", name_on_order)
 cnx = st.connection("snowflake")
 session = cnx.session()
 
-# Get fruit options
+# Get fruit options from Snowflake
 my_dataframe = (
     session.table("SMOOTHIES.PUBLIC.FRUIT_OPTIONS")
     .select(col("FRUIT_NAME"))
@@ -32,7 +32,7 @@ ingredients_list = st.multiselect(
     max_selections=5
 )
 
-# Submit order
+# Submit smoothie order
 if ingredients_list:
 
     if st.button("Submit Order"):
@@ -64,12 +64,12 @@ if ingredients_list:
                 icon="✅"
             )
 
-# Display nutrition information
+# Display nutrition information for selected fruits
 if ingredients_list:
 
     st.subheader("🍉 Smoothie Nutrition Information")
 
-    # Map plural names to API endpoint names
+    # Map plural fruit names to API endpoint names
     fruit_name_mapping = {
         "elderberries": "elderberry",
         "strawberries": "strawberry",
@@ -78,21 +78,26 @@ if ingredients_list:
         "blackberries": "blackberry"
     }
 
+    # Fetch nutrition information for each selected fruit
     for fruit_chosen in ingredients_list:
 
-        st.write("Nutrition information for:", fruit_chosen)
+        st.subheader(
+            fruit_chosen + " Nutrition Information"
+        )
 
         fruit_name = fruit_chosen.lower().replace(" ", "")
 
-        # Convert plural names to singular API endpoints
+        # Handle plural fruit names
         fruit_name = fruit_name_mapping.get(
             fruit_name,
             fruit_name
         )
 
         try:
+            # Call SmoothieFroot API dynamically
             smoothiefroot_response = requests.get(
-                f"https://my.smoothiefroot.com/api/fruit/{fruit_name}",
+                "https://my.smoothiefroot.com/api/fruit/"
+                + fruit_name,
                 timeout=15
             )
 
@@ -104,8 +109,7 @@ if ingredients_list:
                 use_container_width=True
             )
 
-        except requests.RequestException as error:
-            st.error(
-                f"Could not retrieve information for "
-                f"{fruit_chosen}: {error}"
+        except requests.RequestException:
+            st.warning(
+                f"Sorry, {fruit_chosen} is not in our database."
             )
