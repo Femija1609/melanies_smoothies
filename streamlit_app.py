@@ -1,5 +1,5 @@
-
 import streamlit as st
+import requests
 from snowflake.snowpark.functions import col
 
 # Display title and description
@@ -35,9 +35,7 @@ ingredients_list = st.multiselect(
 # Submit order
 if ingredients_list:
 
-    time_to_insert = st.button("Submit Order")
-
-    if time_to_insert:
+    if st.button("Submit Order"):
 
         if not name_on_order.strip():
             st.warning("Please enter your name.")
@@ -45,7 +43,7 @@ if ingredients_list:
         else:
             ingredients_string = " ".join(ingredients_list)
 
-            # Build INSERT statement safely
+            # Insert order safely into Snowflake
             insert_query = """
                 INSERT INTO SMOOTHIES.PUBLIC.ORDERS
                 (INGREDIENTS, NAME_ON_ORDER)
@@ -54,24 +52,46 @@ if ingredients_list:
 
             session.sql(
                 insert_query,
-                params=[ingredients_string, name_on_order.strip()]
+                params=[
+                    ingredients_string,
+                    name_on_order.strip()
+                ]
             ).collect()
 
             st.success(
-                "Your Smoothie is ordered, " + name_on_order + "!",
+                "Your Smoothie is ordered, "
+                + name_on_order.strip() + "!",
                 icon="✅"
             )
 
+# Display nutrition information
+if ingredients_list:
 
+    st.subheader("🍉 Smoothie Nutrition Information")
 
-# Get SmoothieFroot API information
-import requests
+    for fruit_chosen in ingredients_list:
 
-smoothiefroot_response = requests.get(
-    "https://my.smoothiefroot.com/api/fruit/watermelon"
-)
+        st.write("Nutrition information for:", fruit_chosen)
 
-sf_df = st.dataframe(
-    data=smoothiefroot_response.json(),
-    use_container_width=True
-)
+        # Call SmoothieFroot API
+        fruit_name = fruit_chosen.lower().replace(" ", "")
+
+        try:
+            smoothiefroot_response = requests.get(
+                f"https://my.smoothiefroot.com/api/fruit/{fruit_name}",
+                timeout=15
+            )
+
+            smoothiefroot_response.raise_for_status()
+
+            # Convert JSON response into DataFrame
+            sf_df = st.dataframe(
+                data=smoothiefroot_response.json(),
+                use_container_width=True
+            )
+
+        except requests.RequestException as error:
+            st.error(
+                f"Could not retrieve information for "
+                f"{fruit_chosen}: {error}"
+            )
