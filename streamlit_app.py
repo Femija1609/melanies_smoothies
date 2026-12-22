@@ -61,3 +61,14 @@ if ingredients_list:
                 "Your Smoothie is ordered, " + name_on_order + "!",
                 icon="✅"
             )
+
+
+
+# Get SmoothieFroot API information
+import requests
+
+smoothiefroot_response = requests.get(
+    "https://my.smoothiefroot.com/api/fruit/watermelon"
+)
+
+st.text(smoothiefroot_response)
