@@ -25,9 +25,6 @@ my_dataframe = (
 # Convert Snowpark DataFrame to Pandas DataFrame
 pd_df = my_dataframe.to_pandas()
 
-# Display fruit mapping for checking
-st.dataframe(pd_df, use_container_width=True)
-
 # Select ingredients
 ingredients_list = st.multiselect(
     "Choose up to 5 ingredients:",
@@ -50,29 +47,19 @@ if ingredients_list:
             "SEARCH_ON"
         ].iloc[0]
 
-        st.write(
-            "The search value for ",
-            fruit_chosen,
-            " is ",
-            search_on,
-            "."
-        )
-
-        # Display nutrition heading
-        st.subheader(fruit_chosen + " Nutrition Information")
+        st.subheader(f"{fruit_chosen} Nutrition Information")
 
         try:
-            # Call SmoothieFroot API using SEARCH_ON
+            # Call SmoothieFroot API
             smoothiefroot_response = requests.get(
-                "https://my.smoothiefroot.com/api/fruit/"
-                + str(search_on).lower().replace(" ", ""),
+                f"https://my.smoothiefroot.com/api/fruit/{search_on}",
                 timeout=15
             )
 
             smoothiefroot_response.raise_for_status()
 
             # Display nutrition information
-            sf_df = st.dataframe(
+            st.dataframe(
                 data=smoothiefroot_response.json(),
                 use_container_width=True
             )
@@ -83,32 +70,32 @@ if ingredients_list:
                 f"{fruit_chosen}: {error}"
             )
 
+    # Filled status checkbox
+    mark_filled = st.checkbox("Mark this order as FILLED")
+
     # Submit order
     if st.button("Submit Order"):
 
         if not name_on_order.strip():
-
             st.warning("Please enter your name.")
 
         else:
-
             insert_query = """
                 INSERT INTO SMOOTHIES.PUBLIC.ORDERS
-                (INGREDIENTS, NAME_ON_ORDER)
-                SELECT ?, ?
+                (INGREDIENTS, NAME_ON_ORDER, ORDER_FILLED)
+                VALUES (?, ?, ?)
             """
 
             session.sql(
                 insert_query,
                 params=[
                     ingredients_string.strip(),
-                    name_on_order.strip()
+                    name_on_order.strip(),
+                    mark_filled
                 ]
             ).collect()
 
             st.success(
-                "Your Smoothie is ordered, "
-                + name_on_order.strip()
-                + "!",
+                f"Your Smoothie is ordered, {name_on_order.strip()}!",
                 icon="✅"
             )
